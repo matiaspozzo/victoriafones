@@ -152,16 +152,17 @@ export default function HeroVideo() {
 
   return (
     <div className="relative h-[60vh] w-full overflow-hidden bg-brand-gray">
-      {/* LCP element: local, optimized, always painted first. Stays on top
-          (z-10) of the iframe until CHROME_HIDE_MS after the player reports
-          PLAYING, masking YouTube's startup overlay — see comment above. */}
+      {/* LCP element: local, optimized, always painted first. Always on top
+          (z-10) of the iframe; CHROME_HIDE_MS after the player reports
+          PLAYING (overlay already gone — see comment above) it cross-fades
+          out over the playing video instead of cutting to it. */}
       <Image
         src="/hero-video/hero-video-poster.webp"
         alt=""
         fill
         priority
         fetchPriority="high"
-        className={`object-cover ${revealVideo ? "" : "z-10"}`}
+        className={`pointer-events-none z-10 object-cover transition-opacity duration-1000 ease-in-out motion-reduce:transition-none ${revealVideo ? "opacity-0" : ""}`}
         sizes="100vw"
       />
       {src ? (
