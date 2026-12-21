@@ -3,8 +3,11 @@
 import Image from "next/image";
 import { useEffect, useState } from "react";
 
-// Background video from the live site's Elementor hero section
-// (youtube.com/watch?v=3h3KXkEyxts). Back to a YouTube iframe embed —
+// Background video hosted on the client's YouTube channel
+// (youtube.com/watch?v=nRGhFh7dVLg, replaced 2026-12-21 — the previous one,
+// 3h3KXkEyxts, showed a sold property). The poster below is that video's
+// first frame, so the poster→video reveal has no visible jump; regenerate it
+// whenever the video changes. Back to a YouTube iframe embed —
 // self-hosting the MP4 (a prior version of this component) measurably hurt
 // Lighthouse performance (decoding/playing a 25MB local file showed up as
 // real main-thread cost); YouTube's own player/CDN handles this far more
@@ -31,7 +34,7 @@ import { useEffect, useState } from "react";
 // measured as part of) the page's own initial-load performance budget, and
 // is skipped entirely under the `md` breakpoint — mobile stays on the
 // poster permanently to save data and sidestep mobile autoplay quirks.
-const YOUTUBE_ID = "3h3KXkEyxts";
+const YOUTUBE_ID = "nRGhFh7dVLg";
 const YOUTUBE_SRC =
   `https://www.youtube-nocookie.com/embed/${YOUTUBE_ID}` +
   `?autoplay=1&mute=1&loop=1&playlist=${YOUTUBE_ID}` +
