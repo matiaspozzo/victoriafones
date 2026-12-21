@@ -10,6 +10,8 @@ use Filament\Resources\Concerns\Translatable;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
 
 class PageSettingResource extends Resource
 {
@@ -55,6 +57,14 @@ class PageSettingResource extends Resource
                     ->image()
                     ->helperText('Se recorta automáticamente a 1920×1080 en desktop y 828×1104 en mobile (se recorta desde el centro, así que en fotos horizontales conviene que lo importante esté centrado). Se convierte a WebP automáticamente. Si no se sube ninguna, se usa la imagen por defecto.')
                     ->columnSpanFull(),
+                Forms\Components\Placeholder::make('default_hero_preview')
+                    ->label('Imagen que se muestra ahora (por defecto)')
+                    ->helperText('Esta página no tiene una imagen propia cargada, así que muestra esta. Subí una arriba para reemplazarla solo en esta página.')
+                    ->visible(fn (?PageSetting $record) => $record && ! $record->hasMedia('hero') && $record->defaultHeroUrl())
+                    ->content(fn (PageSetting $record) => new HtmlString(
+                        '<img src="'.e($record->defaultHeroUrl()).'" alt="" style="max-width: 24rem; border-radius: 0.5rem;">'
+                    ))
+                    ->columnSpanFull(),
                 Forms\Components\Select::make('navbar_style')
                     ->label('Color del menú (antes de hacer scroll)')
                     ->options(['white' => 'Blanco', 'blue' => 'Azul'])
@@ -91,6 +101,9 @@ class PageSettingResource extends Resource
                     ->conversion('desktop')
                     ->square()
                     ->size(56)
+                    // Pages without an upload show the site's built-in photo,
+                    // so the list reflects what each page actually displays.
+                    ->defaultImageUrl(fn (PageSetting $record) => $record->defaultHeroUrl())
                     ->label('Imagen'),
                 Tables\Columns\TextColumn::make('label')
                     ->label('Página')
@@ -102,6 +115,13 @@ class PageSettingResource extends Resource
             ->actions([
                 Tables\Actions\EditAction::make(),
             ]);
+    }
+
+    // The map page is a full-screen map with no header, so its row has
+    // nothing to edit; hidden rather than deleted to keep the data.
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->where('key', '!=', 'mapa');
     }
 
     public static function getPages(): array

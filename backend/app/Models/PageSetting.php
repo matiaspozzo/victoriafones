@@ -29,6 +29,29 @@ class PageSetting extends Model implements HasMedia
         'rental_disabled' => 'boolean',
     ];
 
+    /**
+     * The frontend's built-in hero photo per page (frontend/public/heroes,
+     * see frontend/src/lib/heroes.ts — keep both in sync), shown on the site
+     * while no image is uploaded here. Exposed so the admin can show what a
+     * page currently displays instead of an empty slot.
+     */
+    public const DEFAULT_HEROES = [
+        'venta' => '/heroes/venta.webp',
+        'alquiler' => '/heroes/hero-alquileres-todos.webp',
+        'nuestras-propiedades' => '/heroes/hero_propiedades.webp',
+        'desarrollos' => '/heroes/hero_propiedades.webp',
+        'quienes-somos' => '/heroes/bg-about-new.webp',
+        'contacto' => '/heroes/bg-about-new.webp',
+    ];
+
+    public function defaultHeroUrl(): ?string
+    {
+        $path = self::DEFAULT_HEROES[$this->key] ?? null;
+        $frontend = config('services.frontend.url');
+
+        return $path && $frontend ? rtrim($frontend, '/').$path : null;
+    }
+
     public function registerMediaCollections(): void
     {
         // Background photo behind the page's title (single image).

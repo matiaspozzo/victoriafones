@@ -100,6 +100,15 @@ class PageSettingSeeder extends Seeder
                     'pt' => 'Punta del Este.',
                 ],
             ],
+            [
+                'key' => 'desarrollos',
+                'label' => 'Desarrollos',
+                'hero_title' => [
+                    'es' => 'Desarrollos',
+                    'en' => 'Developments',
+                    'pt' => 'Empreendimentos',
+                ],
+            ],
         ];
 
         foreach ($pages as $page) {

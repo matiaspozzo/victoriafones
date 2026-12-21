@@ -1,4 +1,6 @@
-// Static hero images captured from the live site (public/heroes/*).
+// Static hero images captured from the live site (public/heroes/*). Page
+// defaults here are mirrored in backend PageSetting::DEFAULT_HEROES (so the
+// admin can preview them) — keep both in sync.
 export const ABOUT_HERO = "/heroes/bg-about-new.webp";
 export const VENTA_HERO = "/heroes/venta.webp";
 export const ALQUILER_HERO = "/heroes/hero-alquileres-todos.webp";

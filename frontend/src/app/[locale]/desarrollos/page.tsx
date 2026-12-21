@@ -4,7 +4,8 @@ import DevelopmentCard from "@/components/DevelopmentCard";
 import LeadForm from "@/components/LeadForm";
 import PageHeader from "@/components/PageHeader";
 import ResponsiveHero from "@/components/ResponsiveHero";
-import { getDevelopments } from "@/lib/api";
+import { SetNavbarStyle } from "@/components/NavbarStyleContext";
+import { getDevelopments, getPageHeader } from "@/lib/api";
 import { ALL_PROPERTIES_HERO } from "@/lib/heroes";
 import { breadcrumbJsonLd, buildAlternates, canonicalFor } from "@/lib/seo";
 
@@ -37,7 +38,10 @@ export default async function DevelopmentsPage({
   const t = await getTranslations({ locale, namespace: "Developments" });
   const tNav = await getTranslations({ locale, namespace: "Nav" });
   const cta = await getTranslations({ locale, namespace: "SearchCta" });
-  const { data: developments } = await getDevelopments(locale).catch(() => ({ data: [] }));
+  const [{ data: developments }, header] = await Promise.all([
+    getDevelopments(locale).catch(() => ({ data: [] })),
+    getPageHeader(locale, "desarrollos"),
+  ]);
 
   const breadcrumbs = [
     { name: tNav("home"), url: canonicalFor(locale, "/") },
@@ -50,8 +54,16 @@ export default async function DevelopmentsPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd(breadcrumbs)) }}
       />
-      <ResponsiveHero desktop={ALL_PROPERTIES_HERO} mobile={ALL_PROPERTIES_HERO} />
-      <PageHeader title={t("title")} description={t("intro")} />
+      <SetNavbarStyle style={header?.navbar_style ?? "white"} />
+      <ResponsiveHero
+        desktop={header?.hero_image.desktop ?? ALL_PROPERTIES_HERO}
+        mobile={header?.hero_image.mobile ?? ALL_PROPERTIES_HERO}
+      />
+      <PageHeader
+        title={header?.hero_title || t("title")}
+        subtitle={header?.hero_subtitle || undefined}
+        description={t("intro")}
+      />
 
       <section className="mx-auto max-w-7xl px-6 pb-16">
         {developments.length > 0 ? (
