@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 // Background video hosted on the client's YouTube channel
 // (youtube.com/watch?v=nRGhFh7dVLg, replaced 2026-12-21 — the previous one,
@@ -19,38 +19,80 @@ import { useEffect, useState } from "react";
 // `pointer-events-none` on the iframe means nothing on it is ever clickable
 // — no play/pause/seek control is reachable, regardless of whether autoplay
 // succeeded — on top of the URL params below already hiding YouTube's own
-// UI chrome. On top of that: YouTube's player briefly flashes its own
-// prev/pause/next overlay + title + logo for the first few seconds after
-// *any* embed starts playing, controls=0 or not — confirmed via screenshots
-// at t=3s/7s (still showing) vs t=10s (gone on its own), and it's not
-// something any URL parameter suppresses. REVEAL_DELAY_MS keeps our own
-// poster on top of the iframe (which is already playing underneath,
-// unaffected performance-wise) for a few seconds after mount so that flash
-// never becomes visible — real users only ever see either the static
-// poster or the fully-settled, chrome-free video.
+// UI chrome. On top of that: YouTube's player shows its own title + logo +
+// prev/pause/next overlay when playback starts, controls=0 or not, and no
+// URL parameter suppresses it. It auto-hides a fixed time after playback
+// *actually starts*: measured 2026-12-21 with 250ms CDP screenshot series,
+// consistently gone 4.0–4.3s after the player reported PLAYING, whatever
+// the load time before it. So our poster stays on top of the (already
+// playing) iframe until CHROME_HIDE_MS after the player's own PLAYING
+// event — not a fixed delay from mount, which both wasted time on fast
+// loads and could reveal the overlay on slow ones. If PLAYING never
+// arrives (autoplay blocked, player error) the poster simply stays.
+//
+// The PLAYING event comes through YouTube's iframe postMessage protocol
+// (`enablejsapi=1`), driven directly instead of loading their
+// iframe_api script: announce ourselves with a "listening" message and the
+// player then pushes `infoDelivery`/`onStateChange` messages with its state.
 //
 // Deferred like the self-hosted version was: the iframe is only mounted
 // after the window "load" event, so it never competes with (or gets
 // measured as part of) the page's own initial-load performance budget, and
 // is skipped entirely under the `md` breakpoint — mobile stays on the
 // poster permanently to save data and sidestep mobile autoplay quirks.
+const YOUTUBE_ORIGIN = "https://www.youtube-nocookie.com";
 const YOUTUBE_ID = "nRGhFh7dVLg";
-const YOUTUBE_SRC =
-  `https://www.youtube-nocookie.com/embed/${YOUTUBE_ID}` +
-  `?autoplay=1&mute=1&loop=1&playlist=${YOUTUBE_ID}` +
-  "&controls=0&showinfo=0&rel=0&iv_load_policy=3&modestbranding=1&disablekb=1&fs=0&playsinline=1&enablejsapi=0";
 
-const REVEAL_DELAY_MS = 6000;
+function youtubeSrc(pageOrigin: string) {
+  return (
+    `${YOUTUBE_ORIGIN}/embed/${YOUTUBE_ID}` +
+    `?autoplay=1&mute=1&loop=1&playlist=${YOUTUBE_ID}` +
+    "&controls=0&showinfo=0&rel=0&iv_load_policy=3&modestbranding=1&disablekb=1&fs=0&playsinline=1" +
+    `&enablejsapi=1&origin=${encodeURIComponent(pageOrigin)}`
+  );
+}
+
+const YT_PLAYING = 1;
+// Measured overlay lifetime is 4.0–4.3s after PLAYING; the rest is margin.
+const CHROME_HIDE_MS = 4800;
+// The player ignores "listening" until its own API is up, so keep
+// announcing (as YouTube's own iframe_api does) until it answers.
+const LISTEN_RETRY_MS = 250;
+const LISTEN_GIVE_UP_MS = 15000;
+
+function playerStateOf(data: unknown): number | undefined {
+  if (typeof data !== "string") return undefined;
+  let msg: { event?: string; info?: unknown };
+  try {
+    msg = JSON.parse(data);
+  } catch {
+    return undefined;
+  }
+  if (msg.event === "onStateChange" && typeof msg.info === "number") {
+    return msg.info;
+  }
+  if (
+    (msg.event === "infoDelivery" || msg.event === "initialDelivery") &&
+    msg.info &&
+    typeof msg.info === "object" &&
+    "playerState" in msg.info &&
+    typeof msg.info.playerState === "number"
+  ) {
+    return msg.info.playerState;
+  }
+  return undefined;
+}
 
 export default function HeroVideo() {
-  const [mountVideo, setMountVideo] = useState(false);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const [src, setSrc] = useState<string | null>(null);
   const [revealVideo, setRevealVideo] = useState(false);
 
   useEffect(() => {
     if (!window.matchMedia("(min-width: 768px)").matches) return;
 
     function mount() {
-      setMountVideo(true);
+      setSrc(youtubeSrc(window.location.origin));
     }
 
     if (document.readyState === "complete") {
@@ -63,17 +105,56 @@ export default function HeroVideo() {
   }, []);
 
   useEffect(() => {
-    if (!mountVideo) return;
+    if (!src) return;
 
-    const timer = setTimeout(() => setRevealVideo(true), REVEAL_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [mountVideo]);
+    let revealTimer: ReturnType<typeof setTimeout> | undefined;
+    let answered = false;
+    const startedAt = Date.now();
+
+    function announce() {
+      iframeRef.current?.contentWindow?.postMessage(
+        JSON.stringify({ event: "listening", id: 1, channel: "widget" }),
+        YOUTUBE_ORIGIN,
+      );
+    }
+
+    const listenTimer = setInterval(() => {
+      if (answered || Date.now() - startedAt > LISTEN_GIVE_UP_MS) {
+        clearInterval(listenTimer);
+      } else {
+        announce();
+      }
+    }, LISTEN_RETRY_MS);
+
+    function onMessage(event: MessageEvent) {
+      if (
+        event.origin !== YOUTUBE_ORIGIN ||
+        event.source !== iframeRef.current?.contentWindow
+      ) {
+        return;
+      }
+      answered = true;
+      if (
+        revealTimer === undefined &&
+        playerStateOf(event.data) === YT_PLAYING
+      ) {
+        revealTimer = setTimeout(() => setRevealVideo(true), CHROME_HIDE_MS);
+      }
+    }
+
+    window.addEventListener("message", onMessage);
+    return () => {
+      window.removeEventListener("message", onMessage);
+      clearInterval(listenTimer);
+      clearTimeout(revealTimer);
+    };
+  }, [src]);
 
   return (
     <div className="relative h-[60vh] w-full overflow-hidden bg-brand-gray">
       {/* LCP element: local, optimized, always painted first. Stays on top
-          (z-10) of the iframe until REVEAL_DELAY_MS has passed, masking
-          YouTube's brief startup chrome flash — see comment above. */}
+          (z-10) of the iframe until CHROME_HIDE_MS after the player reports
+          PLAYING, masking YouTube's startup overlay — see comment above. */}
       <Image
         src="/hero-video/hero-video-poster.webp"
         alt=""
@@ -83,10 +164,11 @@ export default function HeroVideo() {
         className={`object-cover ${revealVideo ? "" : "z-10"}`}
         sizes="100vw"
       />
-      {mountVideo ? (
+      {src ? (
         <iframe
+          ref={iframeRef}
           className="pointer-events-none absolute left-1/2 top-1/2 h-[56.25vw] min-h-[60vh] w-[100vw] min-w-[106.7vh] -translate-x-1/2 -translate-y-1/2"
-          src={YOUTUBE_SRC}
+          src={src}
           title=""
           aria-hidden="true"
           tabIndex={-1}
