@@ -71,7 +71,8 @@ class NeighborhoodResource extends Resource
                     ->columnSpanFull(),
                 Forms\Components\TextInput::make('order')
                     ->label('Orden')
-                    ->numeric()
+                    ->integer()
+                    ->minValue(0)
                     ->default(0),
                 Forms\Components\TextInput::make('center_lat')
                     ->label('Latitud central')

@@ -58,9 +58,10 @@ class DevelopmentResource extends Resource
                             ->required(),
                         Forms\Components\TextInput::make('order')
                             ->label('Orden')
-                            ->numeric()
+                            ->integer()
+                            ->minValue(0)
                             ->default(0)
-                            ->helperText('Menor número = aparece primero.'),
+                            ->helperText('Menor número = aparece primero (0 es el mínimo).'),
                     ]),
 
                 Forms\Components\Section::make('Datos de la tarjeta')

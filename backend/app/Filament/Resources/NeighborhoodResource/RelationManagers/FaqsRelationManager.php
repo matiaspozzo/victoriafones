@@ -34,7 +34,8 @@ class FaqsRelationManager extends RelationManager
                     ->columnSpanFull(),
                 Forms\Components\TextInput::make('order')
                     ->label('Orden')
-                    ->numeric()
+                    ->integer()
+                    ->minValue(0)
                     ->default(0),
             ]);
     }
