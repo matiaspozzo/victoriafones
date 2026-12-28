@@ -237,6 +237,23 @@ const nextConfig: NextConfig = {
   async redirects() {
     return legacyRedirects.map((r) => ({ ...r, permanent: true }));
   },
+  async headers() {
+    return [
+      {
+        // The home hero video (see HeroVideo.tsx): ~8.6MB, so it must not be
+        // re-downloaded on every visit. Files in this folder get a new name
+        // whenever their content changes, which makes caching them forever
+        // safe.
+        source: "/hero-video/:file*.mp4",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=31536000, immutable",
+          },
+        ],
+      },
+    ];
+  },
 };
 
 export default withNextIntl(nextConfig);
