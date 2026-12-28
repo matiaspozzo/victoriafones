@@ -240,7 +240,7 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        // The home hero video (see HeroVideo.tsx): ~8.6MB, so it must not be
+        // The home hero video (see HeroVideo.tsx): ~19–24MB, so it must not be
         // re-downloaded on every visit. Files in this folder get a new name
         // whenever their content changes, which makes caching them forever
         // safe.
